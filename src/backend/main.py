@@ -1,10 +1,10 @@
+import importlib
 import json
 import os
 import shutil
 import sys
 import time
 import cv2
-import cloud_detection_original
 import config
 import runtime_paths
 
@@ -15,6 +15,38 @@ RESULT_PATH = str(runtime_paths.RESULT_PATH)
 STATS_PATH = str(runtime_paths.STATS_PATH)
 DEFAULT_DATASET_DIR = str(runtime_paths.DEFAULT_DATASET_DIR)
 SUPPORTED_IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png")
+DETECTION_METHODS = {
+    "1": ("Original", "cloud_detection_original"),
+    "2": ("Otsu", "cloud_detection_OTSU"),
+    "3": ("BSAT", "cloud_detection_BSAT"),
+}
+cloud_detection = importlib.import_module("cloud_detection_OTSU")
+
+
+def choose_detection_method():
+    global cloud_detection
+
+    print("Choose cloud detection method:")
+    for key, (label, module_name) in DETECTION_METHODS.items():
+        print(f"  [{key}] {label} ({module_name})")
+
+    while True:
+        choice = input("Press 1, 2, or 3 and hit Enter [default 2]: ").strip().lower()
+        if not choice:
+            choice = "2"
+        if choice in DETECTION_METHODS:
+            label, module_name = DETECTION_METHODS[choice]
+            cloud_detection = importlib.import_module(module_name)
+            print(f"Using {label} cloud detection.")
+            return
+
+        for label, module_name in DETECTION_METHODS.values():
+            if choice in (label.lower(), module_name.lower()):
+                cloud_detection = importlib.import_module(module_name)
+                print(f"Using {label} cloud detection.")
+                return
+
+        print("Invalid selection. Enter 1, 2, or 3.")
 
 
 def choose_mode():
@@ -173,6 +205,7 @@ def run_dataset(dataset_dir):
 def main_pipeline():
     runtime = "Raspberry Pi" if runtime_paths.IS_RASPBERRY_PI else "Desktop"
     print(f"Solar Nowcasting ({runtime} runtime)")
+    choose_detection_method()
     mode = choose_mode()
     if mode == "live":
         run_live_pipeline()
